@@ -646,6 +646,9 @@ const goodDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&x>='1900-01-
 function validLabels(item){return ['groupLabel','customTitle','systemLabel'].every(k=>item[k]===undefined||txt(item[k],500))}
 function validState(s,expected=MODEL){const operations=expected===CTS?ctsOperations:adOperations;if(!plain(s)||s.version!==1||!Number.isSafeInteger(s.rev)||s.rev<0||!plain(s.vehicle)||s.vehicle.modelId!==expected||!txt(s.vehicle.id,100)||!numeric(s.vehicle.km,true))return false;
 if(s.vehicle.year!=null&&(!Number.isInteger(s.vehicle.year)||s.vehicle.year<1886||s.vehicle.year>new Date().getFullYear()+1))return false;
+const {insuranceStart,insuranceEnd}=s.vehicle;
+if(![insuranceStart,insuranceEnd].every(x=>x===undefined||x===''||goodDate(x)))return false;
+if(insuranceStart&&insuranceEnd&&insuranceStart>insuranceEnd)return false;
 if(!['engineType','engineCode','engineNumber','transmission','bodyType','bodyCode'].every(k=>s.vehicle[k]===undefined||txt(s.vehicle[k],80)))return false;
 if(!['engineVolume','power'].every(k=>s.vehicle[k]==null||(numeric(s.vehicle[k])&&s.vehicle[k]>0)))return false;
 if(!['label','vin','plate','trim','market','rpo'].every(k=>txt(s.vehicle[k],200)))return false;
@@ -1752,6 +1755,18 @@ function atlasCaption(){
  const v=personalSpecs(state.vehicle,spec)
  return [modelTitle(activeCar),vehicleEdition(state,spec),v.engineVolume?fmt(v.engineVolume)+' л':'',v.engineCode,spec.driveBadge].filter(Boolean).map(esc).join(' · ')
 }
+function insuranceStatus(start,end,now=today()){
+ if(!start&&!end)return ['','']
+ if(start&&end&&start>end)return ['error','Окончание страховки не может быть раньше начала.']
+ if(end&&end<now)return ['expired','Срок страховки истёк']
+ if(start&&start>now)return ['future','Страховка начнёт действовать '+day(start)]
+ if(!end)return ['partial','Укажите дату окончания, чтобы отслеживать срок страховки.']
+ if(end===now)return ['last','Сегодня последний день страховки']
+ // Calendar days, independent of daylight saving time. The end date is inclusive.
+ const days=(Date.parse(end)-Date.parse(now))/86400000
+ const unit=({one:'день',few:'дня',many:'дней'})[new Intl.PluralRules('ru').select(days)]
+ return [start?'active':'partial',(start?'Страховка действует · ':'')+'До окончания '+days+' '+unit]
+}
 function profile(){
  const v=personalSpecs(state.vehicle,spec)
  const pick=(label,k)=>combo(label,k,v[k],'name="'+k+'"','Выбрать или ввести',false,80)
@@ -1762,7 +1777,10 @@ function profile(){
  ${inp('km','Пробег, км',v.km,{type:'number',min:0,max:9999999,step:1})}
  ${inp('plate','Госномер',v.plate,{limit:20})}
  ${inp('vin',MODEL!==CTS?'Номер кузова или VIN':'VIN',v.vin,{limit:MODEL!==CTS?24:17})}
+ ${inp('insuranceStart','Начало страховки',v.insuranceStart,{type:'date',min:'1900-01-01',max:'9999-12-31'})}
+ ${inp('insuranceEnd','Окончание страховки',v.insuranceEnd,{type:'date',min:'1900-01-01',max:'9999-12-31'})}
  </div>
+ <p id="insurance-status" role="status"></p>
  <p class="hint">На главной отображается наибольший пробег из паспорта и бортжурнала.</p>
  <h3>Модификация</h3>
  <div class="fields">
@@ -1782,6 +1800,17 @@ function profile(){
  </div>
  <p class="credit-cts">${garageStudio.credit()}</p>${submitBar('Сохранить паспорт')}</form>`)
  const form=$('#profileform')
+ const {insuranceStart:start,insuranceEnd:end}=form.elements
+ const status=form.querySelector('#insurance-status')
+ end.setAttribute('aria-describedby',status.id)
+ function refreshInsurance(){
+  const [kind,message]=insuranceStatus(start.value,end.value)
+  status.dataset.state=kind
+  status.textContent=message
+  end.setCustomValidity(kind==='error'?message:'')
+ }
+ start.oninput=end.oninput=refreshInsurance
+ refreshInsurance()
  form.oninput=()=>{form.querySelector('.err').textContent=''}
  form.onsubmit=e=>{
   e.preventDefault()

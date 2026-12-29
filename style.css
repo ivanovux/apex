@@ -875,6 +875,13 @@ body .ds-trigger{padding-right:var(--space-3)}
 .model-option .icon{color:var(--signal)}
 .new-model small{display:block}
 #new-vehicle .formend{justify-content:flex-start}
+#profileform input[type=date]{min-width:0;width:100%;max-width:100%;min-height:46px}
+#insurance-status{margin:12px 0 0;font-size:15px;line-height:1.4;color:var(--muted)}
+#insurance-status:empty{display:none}
+#insurance-status[data-state=active]{color:#6effc8}
+#insurance-status[data-state=future]{color:var(--signal)}
+#insurance-status[data-state=last]{color:#ffcb7c}
+#insurance-status:is([data-state=expired],[data-state=error]){color:#ff9696}
 #profileform h3{margin:var(--space-5) 0 var(--space-3);font-size:17px;letter-spacing:-.02em}
 #profileform .field{justify-content:space-between}
 #profileform input{scroll-margin-block:76px}
@@ -1042,21 +1049,26 @@ body textarea,body .voice-check .transcript{padding-right:20px}
  .entry-tiles .tile-label .icon{display:none}
 }
 @media(max-width:680px){
- #entry-method.entry-tiles{grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:12px}
- #entry-method.entry-tiles .entry-option{
-  --indent:clamp(11px,3.5cqi,20px);
-  display:grid;grid-template-columns:min(39%,220px) minmax(0,1fr);
-  grid-template-rows:auto auto;align-content:stretch;
-  padding:0;min-height:clamp(122px,32cqi,150px)
- }
- .entry-tiles .tile-art{grid-column:1;grid-row:1/3;height:auto;border-bottom:0;border-right:1px solid #ffffff12}
- .entry-tiles .tile-screen{font-size:min(6.1cqi,12px);width:90cqi;padding:1em .78em}
- .entry-tiles .tile-label{grid-column:2;align-self:end;align-items:center;min-height:0;margin:var(--indent) var(--indent) 0}
- #entry-method.entry-tiles b{font-size:clamp(16px,4.6cqi,20px)}
- #entry-method.entry-tiles small{grid-column:2;align-self:start;margin:6px var(--indent) var(--indent);font-size:clamp(13px,3.9cqi,15px);line-height:1.36}
+ #entry-method.entry-tiles{grid-template-columns:minmax(0,1fr);gap:14px}
+ #entry-method.entry-tiles .entry-option{--indent:clamp(16px,5cqi,24px);padding-bottom:16px}
+ .entry-tiles .tile-art{height:clamp(142px,19dvh,164px)}
+ .entry-tiles .tile-screen{font-size:clamp(13px,3.85cqi,14px);width:min(88cqi,246px);padding:.8em 1em}
+ .entry-tiles .tile-label{margin-top:14px;align-items:center;min-height:0;gap:6px}
+ .entry-tiles .tile-label .icon{display:block;width:21px;height:21px}
+ #entry-method.entry-tiles b{font-size:clamp(18px,5.6cqi,21px);line-height:1.22;letter-spacing:-.025em}
+ #entry-method.entry-tiles small{font-size:16px;line-height:1.38;margin-top:6px;color:#cbdaea}
+ #dialog :is(#as-work,#as-plan){min-height:84px;padding:18px 16px}
+ #dialog :is(#as-work,#as-plan) b{font-size:20px;line-height:1.22}
 }
-
-
+@media(max-width:680px) and (max-height:690px){
+ #entry-method.entry-tiles{gap:10px}
+ #entry-method.entry-tiles .entry-option{padding-bottom:11px}
+ .entry-tiles .tile-art{height:115px}
+ .entry-tiles .tile-screen{font-size:12px;width:min(90cqi,220px);padding:.65em .9em}
+ .entry-tiles .tile-input{height:2.15em;margin-top:.42em}
+ .entry-tiles .tile-label{margin-top:10px}
+ #entry-method.entry-tiles small{margin-top:4px;font-size:15px}
+}
 @keyframes record-wave{from{transform:scaleY(.5)}to{transform:scaleY(1.12)}}
 @keyframes record-caret{50%{opacity:0}}
 #entry-method.entry-tiles .entry-option:is(:hover,:focus-visible){background:#1b2a3b;border-color:var(--tint);box-shadow:0 0 18px rgba(var(--glow),.085)}
