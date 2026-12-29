@@ -140,12 +140,14 @@ async function callApex(path,data,token){
  if(response.ok)return value
  const status=response.status
  let reason='Сервис временно недоступен. Попробуйте позже.'
- if(status===401||status===403)reason='Войдите в профиль заново.'
+ if(status>=500&&(path.endsWith('/otp')||path.endsWith('/apex-remove')&&data.action==='request'))reason='Не удалось отправить письмо с кодом. Попробуйте ещё раз позже.'
+ else if(path.endsWith('/verify')&&[400,401,403,422].includes(status))reason='Код неверный или срок действия истёк. Проверьте письмо или запросите новый код.'
+ else if(status===401||status===403)reason='Войдите в профиль заново.'
  else if(status===429)reason='Слишком много запросов. Подождите и повторите попытку.'
  else if(status===409)reason='Данные изменились на другом устройстве. Обновите страницу перед сохранением.'
  else if(status===413)reason='Журнал с фотографиями превышает допустимый размер.'
- else if(path.endsWith('/verify')||status===422&&path.includes('apex-remove'))reason='Код неверный или срок действия истёк. Проверьте письмо или запросите новый код.'
- else if(path.endsWith('/otp'))reason='Не удалось отправить код. Проверьте адрес почты и повторите попытку.'
+ else if(status===422&&path.includes('apex-remove'))reason='Код неверный или срок действия истёк. Проверьте письмо или запросите новый код.'
+ else if(path.endsWith('/otp')&&[400,422].includes(status))reason='Проверьте адрес почты и повторите попытку.'
  else if(status===400||status===422)reason='Проверьте введённые данные.'
  throw Object.assign(Error(reason),{status})
 }
@@ -282,7 +284,7 @@ function garage(signup=false){
  $('#remove-account')?.addEventListener('click',confirmRemoval)
 }
 function emailForm(email='',signup=false){
- authDialog(signup?'Создать профиль':'Войти в Apex','<p>'+(signup?'Подтвердите почту, чтобы открыть личный гараж. Если у вас уже есть профиль, вы войдёте в него.':'Укажите почту вашего профиля. Если вы здесь впервые, мы создадим профиль после подтверждения.')+'</p><form><label class="field">Электронная почта<input type="email" name="email" value="'+esc(email)+'" placeholder="name@example.com" autocomplete="email" autocapitalize="none" maxlength="254" required></label><small id="mail-check" role="status">На этот адрес придёт одноразовый код.</small><button class="btn">Получить код</button></form>')
+ authDialog(signup?'Создать профиль':'Войти в Apex','<p>'+(signup?'Подтвердите почту, чтобы открыть личный гараж. Если у вас уже есть профиль, вы войдёте в него.':'Укажите почту вашего профиля. Если вы здесь впервые, мы создадим профиль после подтверждения.')+'</p><form><label class="field">Электронная почта<input type="email" name="email" value="'+esc(email)+'" placeholder="name@example.com" autocomplete="email" autocapitalize="none" maxlength="254" required></label><small id="mail-check" role="status">На этот адрес придёт восьмизначный код.</small><button class="btn">Получить код</button></form>')
  const form=$('.account-ui form'),input=form.elements.email,check=$('#mail-check')
  input.oninput=()=>{check.textContent=input.value&&!input.validity.valid?'Введите полный адрес, например name@example.com':'На этот адрес придёт одноразовый код.'}
  form.onsubmit=e=>{e.preventDefault();requestCode(form.querySelector('button'),input.value.trim().toLowerCase(),'login',signup)}
@@ -306,9 +308,9 @@ function requestCode(btn,email,purpose,signup=false){
 }
 function verifyForm(email,purpose,id,signup=false){
  const remove=purpose==='remove'
- authDialog(remove?'Подтвердите удаление':'Введите код',(remove?backAccount:'')+'<p>Письмо с кодом '+(remove?'удаления':'входа')+' отправлено на <b>'+esc(email)+'</b>. Введите одноразовый код из письма.</p><form><label class="field">Код из письма<input id="mail-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required placeholder="Код"></label><button class="'+(remove?'secondary danger':'btn')+'">'+(remove?'Удалить аккаунт и все данные':'Войти')+'</button></form><button class="textbtn" id="retry-code" disabled>Отправить повторно через 60 с</button>'+(remove?'':'<button class="textbtn" id="other-email">Изменить почту</button>'))
+ authDialog(remove?'Подтвердите удаление':'Введите код',(remove?backAccount:'')+'<p>Письмо с кодом '+(remove?'удаления':'входа')+' отправлено на <b>'+esc(email)+'</b>. Код действует 10 минут.</p><form><label class="field">Код из письма<input id="mail-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required placeholder="8 цифр"></label><button class="'+(remove?'secondary danger':'btn')+'">'+(remove?'Удалить аккаунт и все данные':'Войти')+'</button></form><button class="textbtn" id="retry-code" disabled>Отправить повторно через 60 с</button>'+(remove?'':'<button class="textbtn" id="other-email">Изменить почту</button>'))
  const form=$('.account-ui form'),input=$('#mail-otp'),retry=$('#retry-code'),start=Date.now()
- input.oninput=()=>input.value=input.value.replace(/\D/g,'').slice(0,10)
+ input.oninput=()=>input.value=input.value.replace(/\D/g,'').slice(0,8)
  input.focus()
  const timer=setInterval(()=>{
   const left=60-Math.floor((Date.now()-start)/1000)
