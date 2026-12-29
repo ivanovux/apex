@@ -1,13 +1,20 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080f19"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; connect-src 'self' data: blob: https://siikkhkzthfgvmvdxpzw.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Apex — Бортжурнал</title><link rel="stylesheet" href="./style.css"><meta name="credits" content="Cadillac CTS-V by Thcyrax, CC BY 4.0. Geometry and materials adapted for Apex. https://sketchfab.com/3d-models/vehicle-cadillac-cts-v-36814d2dd58a451b88b2e14ecc72f1be https://creativecommons.org/licenses/by/4.0/"></head>
-<body class="apex-loading"><a href="#main" class="skip">К содержанию</a><header><div class="bar"><a class="brand" href="#home" aria-label="Apex — обзор"><i class="mark" aria-hidden="true"></i>apex<span>Бортжурнал</span></a><nav id="nav" aria-label="Основная навигация"></nav><button class="garage" data-action="garage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span id="garage-label">Профиль</span></button></div></header>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080f19"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; connect-src 'self' data: blob: https://siikkhkzthfgvmvdxpzw.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"><title>Apex — Бортжурнал</title>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="./brand/favicon-16.png" sizes="16x16">
+<link rel="icon" type="image/png" href="./brand/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="./brand/favicon.svg" sizes="any">
+<link rel="apple-touch-icon" href="./brand/favicon-180.png" sizes="180x180">
+<link rel="stylesheet" href="./style.css?v=digital-drive">
+<meta name="credits" content="Cadillac CTS-V by Thcyrax, CC BY 4.0. Geometry and materials adapted for Apex. https://sketchfab.com/3d-models/vehicle-cadillac-cts-v-36814d2dd58a451b88b2e14ecc72f1be https://creativecommons.org/licenses/by/4.0/"></head>
+<body class="apex-loading"><a href="#main" class="skip">К содержанию</a><header><div class="bar"><a class="brand" href="#home" aria-label="Apex — обзор"><img src="./brand/digital-drive.svg" width="146" height="33" alt="Apex" fetchpriority="high"><span>Бортжурнал</span></a><nav id="nav" aria-label="Основная навигация"></nav><button class="garage" data-action="garage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span id="garage-label">Профиль</span></button></div></header>
 <main id="main" tabindex="-1"></main><footer><span>apex / Личный бортжурнал</span><button data-action="backup">Копия данных</button></footer><dialog id="dialog" aria-labelledby="dtitle"><div class="dialoghead"><h2 id="dtitle"></h2><button id="close" class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" class="cross" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div><div id="dialogbody"></div></dialog><div role="status" id="notice"></div><dialog id="garageView" aria-label="Мой гараж"><div id="garageMount"></div></dialog>
 <template id="garageLayout"><style>*{box-sizing:border-box}.veil{position:fixed;inset:0;pointer-events:none;z-index:-1;margin:0;color:#eef6ff;background:radial-gradient(ellipse at 24% 25%,#101e2b,transparent 58%),#070d15;min-height:100vh;font:16px/1.4 var(--app-font);color-scheme:dark}button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;padding:0;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:2px solid #69ecff;outline-offset:3px}button:active{transform:scale(.975)}button,header,.brand,.group,.top{display:flex;align-items:center;justify-content:center}
 header{border-bottom:1px solid #243141;background:#080f18}
 .top{width:min(92%,1380px);justify-content:space-between;height:74px}
 .brand{gap:9px;font:bold italic 35px/1 var(--app-font);letter-spacing:-2px}
-.mark{display:inline-block;width:32px;height:25px;background:#c2f05f;clip-path:polygon(0 100%,46% 0,66% 0,23% 100%,37% 100%,72% 24%,100% 100%,75% 100%,66% 72%,54% 100%)}
-.mark{background:#69eaff}header small{color:#9cb1c4;font-size:14px}
+
+header small{color:#9cb1c4;font-size:14px}
 main,footer{width:min(92%,1380px);margin:auto}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(405px,34vw,470px);gap:4vw;padding:clamp(32px,6vh,90px) 0;align-items:center}
 h1,h2,p{margin:0}h1{display:flex;align-items:center;gap:12px;font:600 clamp(34px,4vw,60px)/1.1 var(--app-font);letter-spacing:-.055em;color:#f3f8fc}
@@ -39,7 +46,7 @@ footer{font-size:13px;color:#94aabd;line-height:1.55}
 footer{border-top:1px solid #203041;padding:19px 0 28px}summary{cursor:pointer}footer p{margin-top:12px;max-width:850px}a{color:#8adffc}
 @media(hover:hover){.group button:hover{color:#78eefe}#options button:hover{border-color:#87bacc}}
 @media(max-width:920px){
-main{max-width:640px;display:block;padding:24px 0;min-width:0}.top{height:56px}.brand{font-size:28px}.mark{width:26px;height:21px}header small{font-size:12px}
+main{max-width:640px;display:block;padding:24px 0;min-width:0}.top{height:56px}.brand{font-size:28px}header small{font-size:12px}
 #display{margin:5px -4.3% 8px}.scene-layer{mask-image:linear-gradient(transparent,black 15%,black 84%,transparent)}
 
 aside{margin-top:19px;border-radius:19px;padding:17px}.eyebrow{font-size:10px}#name{font-size:22px;margin:6px 0 1px}#shade{font-size:13px}
