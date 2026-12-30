@@ -194,6 +194,7 @@ async function rpc(path,data={}){
    if(path==='verify')await clear()
    return res
   }
+  if(path==='reminders')return await callApex('/rest/v1/rpc/apex_reminders',{profile:s.id,...data},s.access)
   const result=await callApex('/rest/v1/rpc/apex_journal',{action:path,profile:s.id,payload:data},s.access)
   if(path!=='me')return result
   profileOffline=false
@@ -675,7 +676,11 @@ const sorted=()=>[...state.events].sort((a,b)=>b.date.localeCompare(a.date)||(b.
 const due=p=>(p.date&&p.date<=today())||(p.km!==null&&kmNow()!==null&&p.km<=kmNow());
 function planText(p){return [p.km!==null?fmt(p.km)+' км':'',p.date?day(p.date):''].filter(Boolean).join(' · ')}
 const remaining=p=>p.km===null||kmNow()===null?'':p.km>kmNow()?'Ещё '+fmt(p.km-kmNow())+' км':'Пробег достигнут';
-function plansSorted(){return [...state.plans].sort((a,b)=>Number(a.done)-Number(b.done)||Number(!!due(b))-Number(!!due(a))||(a.date||'9999').localeCompare(b.date||'9999')||(a.km??Infinity)-(b.km??Infinity))}
+function plansSorted(){
+ const now=today(),mileage=kmNow(),order={late:0,due:1,soon:2,'':3}
+ return state.plans.map(p=>({p,rank:p.done?4:order[planStage(p,now,mileage)]}))
+  .sort((a,b)=>a.rank-b.rank||(a.p.date||'9999').localeCompare(b.p.date||'9999')||(a.p.km??Infinity)-(b.p.km??Infinity)).map(v=>v.p)
+}
 function go(r){if(location.hash==='#'+r)render();else location.hash=r}
 function entries(es){return `<div class="list">${es.length?es.map(e=>{const job=e.jobs[0],category=eventGroup(job);return `<button class="entry" data-event="${esc(e.id)}"><img class="event-icon" width="48" height="48" alt="" src="${art[artIndex[job.op]??8]}"><span><b>${esc(recordTitle(e))}</b><small>${day(e.date)} · ${esc(e.place||eventLabel(job))}</small></span><span class="odo numeric">${e.km!==null?fmt(e.km)+' км':'—'}</span><span class="money numeric">${e.cost!==null?fmt(e.cost)+' ₽':'—'}</span><span class="chev" aria-hidden="true">›</span></button>`}).join(''):`<div class="empty">${state.events.length?'Записей по этим условиям нет.':'Журнал пока пуст. Добавьте первую запись о машине.'}</div>`}</div>`}
 function heading(title,action='',sub=''){return `<div class="heading"><div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${action}</div>`}
@@ -965,11 +970,19 @@ root.addEventListener('keydown',e=>{
 
 })()
 
-function overview(){
+function planInstrument(){
   const plan=plansSorted().find(item=>!item.done);
+  const dueText=plan?({late:'Просрочено · ',due:'Срок наступил · ',soon:'Скоро · '}[planStage(plan)]||'')+planText(plan):'Назначить работу';
+  return `<section class="instruments" aria-label="Ближайший план">
+    <button class="next-job" ${plan?'data-reminder="plan:'+esc(plan.id)+'"':''} data-action="${plan?'plans':'quickplan'}">
+      <span class="readout"><span class="caption">Ближайший план</span>
+      <span class="next-text">${plan?esc(plan.title):'Добавить план'}</span></span>
+      ${plan?`<span class="deadline ${due(plan)?'late':''}">${esc(dueText)}</span>`:''}${goIcon}
+    </button>
+  </section>`;
+}
+function overview(){
   const km=kmNow();
-
-  const dueText=plan?(due(plan)?'Срок наступил · ':'')+planText(plan):'Назначить работу';
   return `<section class="cockpit" aria-label="Мой автомобиль">
     <div class="identity" data-long="${(spec.make+spec.model).length>12}">
       <div class="title-line">
@@ -995,13 +1008,7 @@ function overview(){
       <button type="button" data-action="add" class="primary-entry">${icon('plus')}Добавить запись</button>
     </div>
   </section>
-  <section class="instruments" aria-label="Ближайший план">
-    <button class="next-job" data-action="${plan?'plans':'quickplan'}">
-      <span class="readout"><span class="caption">Ближайший план</span>
-      <span class="next-text">${plan?esc(plan.title):'Добавить план'}</span></span>
-      ${plan?`<span class="deadline ${due(plan)?'late':''}">${esc(dueText)}</span>`:''}${goIcon}
-    </button>
-  </section>
+  ${planInstrument()}
 `;
 }
 function journalPage(){
@@ -1089,8 +1096,8 @@ function planCard(p){
   const [label,keys]=planZone(p);
   const status=statusForPlan(p);
   const reached=status==='Срок наступил'||status==='Просрочено';
-  return `<article class="panel plan-card ${p.done?'is-done':reached?'is-due':'is-planned'}">
-    <div class="plan-copy"><span class="label">${status}</span><h3>${esc(p.title)}</h3>${p.description?`<p class="plan-description">${esc(p.description)}</p>`:""}</div>
+  return `<article data-reminder="plan:${esc(p.id)}" class="panel plan-card ${p.done?'is-done':reached?'is-due':'is-planned'}">
+    <div class="plan-copy"><span class="label">${!p.done&&planStage(p)==='soon'?'Срок близко':status}</span><h3>${esc(p.title)}</h3>${p.description?`<p class="plan-description">${esc(p.description)}</p>`:""}</div>
     <span class="plan-node ${keys?'':'neutral'}">${label}</span>
     <div class="plan-art" aria-hidden="true"><svg viewBox="-7 -5 334 150" stroke-linecap="round" stroke-linejoin="round">
       <use href="#auto-base"/>
@@ -1129,13 +1136,13 @@ function planPage(){
     ${systemField('plan-status','Все статусы',planStatusFilter)}
     ${systemField('plan-type','Все события',planTypeFilter)}
   </div>`:'';
-  return heading('Планы',button(icon('plus')+' План','newplan','btn'),`${esc(identityOf())} · Срок наступает при достижении даты или пробега.`)+filters+`<div class="plans" id="plan-results" aria-live="polite">${planResults()}</div>`;
+  return heading('Планы',button(icon('plus')+' План','newplan','btn'),`${esc(identityOf())} · Срок наступает при достижении даты или пробега.`)+filters+`<button type="button" class="textbtn" id="hidden-reminders" data-action="resetplans" hidden>Показать планы, скрытые фильтрами</button><div class="plans" id="plan-results" aria-live="polite">${planResults()}</div>`;
 }
 function resetPlanView(){
   clearPlanFilters();
   setSystem($('#plan-status'),'');
   setSystem($('#plan-type'),'');
-  $('#plan-results').innerHTML=planResults();
+  $('#plan-results').innerHTML=planResults();reminders.refresh();
   $('#plan-status').focus();
 }
 function syncZone(op){
@@ -1385,7 +1392,10 @@ function updateNavigation(current){
    art.className='nav-art'
    art.alt=''
    art.src=sectionArt[key]
-   link.append(art,label)
+   const name=document.createElement('span')
+   name.className='nav-label'
+   name.textContent=label
+   link.append(art,name)
    menu.append(link)
   }
  }
@@ -1459,6 +1469,7 @@ function welcome(){
 }
 function render(){
  closeSystems()
+ if(!account||activeCar===noCar)reminders.refresh()
  if(location.hash==='#login'||location.hash==='#signup'){
   const signup=location.hash==='#signup'
   history.replaceState(null,'','#home')
@@ -1485,7 +1496,7 @@ function render(){
  }
  route=Object.hasOwn(nav,location.hash.slice(1))?location.hash.slice(1):'home';
  updateNavigation(route)
- accountHeader();main.innerHTML=(locked?`<div class="note">${account?'Журнал недоступен. Обновите страницу.':'Сохранённые данные недоступны. Проверьте резервную копию.'}</div>`:'')+({home:overview,journal:journalPage,plan:planPage}[route])();if(route==='home')garageStudio.applyHome();animateRoute();document.title=nav[route]+' · Apex'}
+ accountHeader();main.innerHTML=(locked?`<div class="note">${account?'Журнал недоступен. Обновите страницу.':'Сохранённые данные недоступны. Проверьте резервную копию.'}</div>`:'')+({home:overview,journal:journalPage,plan:planPage}[route])();if(route==='home')garageStudio.applyHome();animateRoute();reminders.refresh();document.title=nav[route]+' · Apex'}
 function menuConfig(id){
  if(id==='part-view')return {title:'Источник',search:'Найти источник',items:[['base','Из каталога'],['mine','Мои детали']]};
  if(id==='part-system'||id==='part-group')return {title:'Система автомобиля',search:'Найти систему',items:spec.systems.map(k=>[k,systems[k][0]])};
@@ -1808,6 +1819,7 @@ function profile(){
   status.dataset.state=kind
   status.textContent=message
   end.setCustomValidity(kind==='error'?message:'')
+  reminders.paint()
  }
  start.oninput=end.oninput=refreshInsurance
  refreshInsurance()
@@ -2944,7 +2956,7 @@ document.addEventListener('change',e=>{
  if(e.target.id==='plan-status')planStatusFilter=e.target.value;
  else if(e.target.id==='plan-type')planTypeFilter=e.target.value;
  else return;
- $('#plan-results').innerHTML=planResults();
+ $('#plan-results').innerHTML=planResults();reminders.refresh();
 });
 const actions={
   addpart:()=>partForm(),resetparts:()=>{resetParts();render();$('#atlasquery').focus({preventScroll:true})},
@@ -2961,6 +2973,213 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 }if(d.cat){category=d.cat;refreshJournal()}
 if(d.op)chooseEntry(d.op);if(d.history){sysFilter=d.history;category='all';query='';dlg.close();go('journal')}if(d.drop!==undefined){capture();drafts.splice(+d.drop,1);variants.splice(+d.drop,1);const next=Math.min(Number(d.drop),drafts.length-1);paintJobs(next);$(`[data-i="${next}"] > summary`).focus()}});
 $('#close').onclick=hideDialog;window.onhashchange=()=>{if(!state)return;dlg.close();render();window.scrollTo(0,0)};
+
+// A deadline is acknowledged once per target and stage, not once per day.
+function deadlineStage(date,km,now,mileage,leadDays){
+ const days=date?(Date.parse(date)-Date.parse(now))/86400000:Infinity
+ const left=km!=null&&mileage!=null?km-mileage:Infinity
+ if(days<0||left<0)return 'late'
+ if(days===0||left===0)return 'due'
+ if(days<=leadDays||left<=500)return 'soon'
+ return ''
+}
+function planStage(p,now=today(),mileage=kmNow()){
+ return p.done?'':deadlineStage(p.date,p.km,now,mileage,3)
+}
+const reminders=(()=>{
+ let context,alerts=new Map(),clockDay=today(),dayTimer,frame
+ const watched=new Map(),timers=new Map(),inView=new Set()
+ const channel=window.BroadcastChannel?new BroadcastChannel('apex-reminders-v1'):null
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(!watched.has(entry.target))continue
+   if(entry.intersectionRatio>=.99)inView.add(entry.target)
+   else{inView.delete(entry.target);cancel(entry.target)}
+  }
+  check()
+ },{threshold:[0,.99]})
+
+ function cancel(el){
+  clearTimeout(timers.get(el))
+  timers.delete(el)
+ }
+ function unwatch(){
+  observer.disconnect()
+  watched.clear();inView.clear()
+  for(const el of timers.keys())cancel(el)
+ }
+ function visible(el){
+  if(document.hidden||!el.isConnected||!el.getClientRects().length)return false
+  const r=el.getBoundingClientRect()
+  if(!r.height||r.top<0||r.bottom>innerHeight)return false
+  const x=r.left+r.width/2
+  return [r.top+1,r.bottom-1].every(y=>el.contains(document.elementFromPoint(x,y)))
+ }
+ function check(){
+  for(const el of inView){
+   const key=watched.get(el)
+   if(!visible(el)){cancel(el);continue}
+   if(timers.has(el))continue
+   timers.set(el,setTimeout(()=>{
+    timers.delete(el)
+    if(visible(el)&&watched.get(el)===key)mark(key)
+   },2000))
+  }
+ }
+ function queueCheck(){
+  if(frame||!watched.size)return
+  frame=requestAnimationFrame(()=>{frame=0;check()})
+ }
+ function watch(el,key){
+  if(!el||!alerts.has(key))return
+  watched.set(el,key)
+  observer.observe(el)
+ }
+ function receiptStore(){
+  return {id:account.id,slot:activeCar.slot,read:{},pending:{},loaded:false,busy:false}
+ }
+ async function sync(ctx){
+  if(!ctx||ctx.busy||account?.id!==ctx.id)return
+  clearTimeout(ctx.flush)
+  ctx.busy=true
+  const marks=ctx.pending
+  ctx.pending={}
+  try{
+   const stored=await rpc('reminders',{car:ctx.slot,marks})
+   ctx.read={...stored,...ctx.pending}
+   if(Object.keys(ctx.pending).length)queueMicrotask(()=>sync(ctx))
+   if(Object.keys(marks).length)channel?.postMessage({id:ctx.id,slot:ctx.slot,marks})
+  }catch{
+   // Keep the acknowledgement for this session. Retry on return to the tab.
+   ctx.pending={...marks,...ctx.pending}
+  }finally{
+   ctx.busy=false
+   ctx.loaded=true
+   if(ctx===context)paint()
+  }
+ }
+ function mark(key){
+  const a=alerts.get(key),ctx=context
+  if(!a||!ctx||ctx.read[key]===a.stamp)return
+  ctx.pending[key]=ctx.read[key]=a.stamp
+  clearTimeout(ctx.flush)
+  ctx.flush=setTimeout(()=>sync(ctx),80)
+  paint()
+ }
+ if(channel)channel.onmessage=({data})=>{
+  if(context&&data?.id===context.id&&data.slot===context.slot){
+   Object.assign(context.read,data.marks,context.pending)
+   paint()
+  }
+ }
+ function badge(el,stage,text){
+  if(!el)return
+  if(!stage){
+   if(el.dataset.alert){
+    delete el.dataset.alert
+    el.removeAttribute('title')
+    el.removeAttribute('aria-description')
+   }
+   return
+  }
+  el.dataset.alert=stage==='soon'?'soon':'urgent'
+  el.title=text
+  el.setAttribute('aria-description',text)
+ }
+ function paint(){
+  const unread=key=>{
+   const a=alerts.get(key)
+   return a&&context?.loaded&&context.read[key]!==a.stamp?a.stage:''
+  }
+  const insurance=unread('insurance')
+  const insuranceHint=insurance==='late'?'Срок страховки истёк':insurance==='due'?'Страховка заканчивается сегодня':'Страховка заканчивается в течение недели'
+  badge($('#nav a[href="#home"]'),insurance,insuranceHint)
+  badge($('.vehicle-link'),insurance,insuranceHint+' · Открыть паспорт')
+  let stage='',count=0
+  for(const key of alerts.keys()){
+   if(key==='insurance')continue
+   const s=unread(key)
+   if(s){count++;if(!stage||s!=='soon')stage=s}
+  }
+  badge($('#nav a[href="#plan"]'),stage,'Непрочитанные напоминания о планах · '+count)
+  const next=$('.next-job[data-reminder]')
+  if(next)badge(next,unread(next.dataset.reminder),'Новое напоминание о плане')
+  const filtered=$('#hidden-reminders')
+  let shown=0
+  for(const card of document.querySelectorAll('.plan-card[data-reminder]')){
+   const key=card.dataset.reminder,s=unread(key)
+   if(s)shown++
+   badge(card.querySelector('.label'),s,'Новое напоминание о плане')
+   const el=card.querySelector('.plan-due')
+   if(s&&!watched.has(el))watch(el,key)
+   if(!s&&watched.has(el)){cancel(el);observer.unobserve(el);watched.delete(el);inView.delete(el)}
+  }
+  if(filtered)filtered.hidden=shown>=count
+  const status=$('#profileform #insurance-status')
+  if(status){
+   const fields=$('#profileform').elements
+   const original=fields.insuranceEnd.value===state.vehicle.insuranceEnd&&fields.insuranceStart.value===(state.vehicle.insuranceStart||'')
+   badge(status,original&&insurance,insuranceHint)
+   if(original&&insurance&&!watched.has(status))watch(status,'insurance')
+   if(!original||!insurance){cancel(status);observer.unobserve(status);watched.delete(status);inView.delete(status)}
+  }
+  queueCheck()
+ }
+ function refresh(){
+  unwatch()
+  alerts=new Map()
+  if(!account||!hasVehicle()||locked){context=null;paint();return}
+  const now=today(),mileage=kmNow()
+  const end=state.vehicle.insuranceEnd
+  const coverage=deadlineStage(end,null,now,null,7)
+  if(coverage)alerts.set('insurance',{stage:coverage,stamp:end+'|'+coverage})
+  for(const p of state.plans){
+   const stage=planStage(p,now,mileage)
+   if(stage)alerts.set('plan:'+p.id,{stage,stamp:[p.date,p.km,stage].join('|')})
+  }
+  if(context?.id!==account.id||context?.slot!==activeCar.slot)context=receiptStore()
+  if(alerts.size&&!context.loaded)sync(context)
+  paint()
+ }
+ function tick(){
+  clearTimeout(dayTimer)
+  const now=new Date(),day=iso(now)
+  dayTimer=setTimeout(tick,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now+100)
+  if(day!==clockDay){
+   clockDay=day
+   if(account&&hasVehicle()){
+    if(route==='plan')$('#plan-results').innerHTML=planResults()
+    if(route==='home'){
+     const old=$('.instruments')
+     if(old){
+      old.outerHTML=planInstrument()
+     }
+    }
+    if(dlg.open&&$('#profileform'))$('#profileform').elements.insuranceEnd.dispatchEvent(new Event('input'))
+    refresh()
+   }
+  }
+ }
+ document.addEventListener('scroll',queueCheck,true)
+ window.addEventListener('resize',queueCheck)
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+   for(const el of timers.keys())cancel(el)
+   if(context&&Object.keys(context.pending).length)sync(context)
+  }else{
+   tick()
+   if(alerts.size)sync(context)
+   queueCheck()
+  }
+ })
+ window.addEventListener('pageshow',()=>{tick();queueCheck()})
+ new MutationObserver(()=>{unwatch();paint()}).observe(dlg,{attributes:true,attributeFilter:['open']})
+ new MutationObserver(queueCheck).observe($('#garageView'),{attributes:true,attributeFilter:['open']})
+ dlg.addEventListener('close',()=>{unwatch();paint()})
+ tick()
+ return {refresh,paint}
+})()
+
 
 startApp();
 

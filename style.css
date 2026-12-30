@@ -1416,3 +1416,26 @@ body.intro .tour button[data-join]:hover{background:var(--signal-hover)}
 @media(max-width:740px) and (max-height:740px){.tour{padding-top:10px}.tour-hero{gap:7px;padding-bottom:26px}}
 
 
+
+/* Unread deadline markers. Keep the slot available without moving the navigation. */
+[data-alert=soon]{--notice:#ffbd57}
+[data-alert=urgent]{--notice:#ff686d}
+.nav-label,.vehicle-link>span,.next-job .caption{position:relative}
+[data-alert]>.nav-label::after,.vehicle-link[data-alert]>span::after,
+.next-job[data-alert] .caption::after,.plan-copy .label[data-alert]::after,
+#insurance-status[data-alert]::before{
+ content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+ background:var(--notice);box-shadow:0 0 0 2px #0d1925;pointer-events:none
+}
+[data-alert]>.nav-label::after,.vehicle-link[data-alert]>span::after{
+ position:absolute;left:calc(100% + 3px);top:-2px
+}
+.vehicle-link[data-alert]>span::after{top:5%;left:calc(100% + 1px);width:10px;height:10px}
+.next-job[data-alert] .caption::after,.plan-copy .label[data-alert]::after{margin-left:8px;vertical-align:2px}
+#insurance-status[data-alert]::before{margin-right:8px;vertical-align:2px}
+#hidden-reminders{margin:0 0 14px;color:var(--signal)}
+#hidden-reminders[hidden]{display:none}
+@media(max-width:760px){
+ [data-alert]>.nav-label::after{width:7px;height:7px;left:calc(100% + 2px);top:-3px}
+ .vehicle-link[data-alert]>span::after{width:8px;height:8px}
+}
