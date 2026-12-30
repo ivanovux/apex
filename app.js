@@ -94,15 +94,142 @@ const icoPaths={home:'M3 10 12 3l9 7v10h-6v-6H9v6H3z',journal:'M5 3h14v18H5z M8 
 const icon=k=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${icoPaths[k]||icoPaths.journal}"/></svg>`;
 const nav={home:'Обзор',journal:'Бортжурнал',plan:'Планы'};
 const empty=(modelId=MODEL)=>({version:1,rev:0,vehicle:{id:id(),modelId,label:'',vin:'',plate:'',trim:'',market:'',rpo:'',km:null},events:[],plans:[]});
-function demo(){const s=empty(CTS);s.vehicle.km=86420;s.vehicle.trim='Демонстрационный автомобиль';
-const make=(dt,km,op,vals,cost,shop)=>({id:id(),date:dt,km,cost,place:shop,title:'',memo:'',jobs:[{op,system:operations[op].system,version:1,values:vals}]});
-s.events=[make('2026-12-05',86420,'oil',{brand:'Mobil 1',visc:'5W-30',spec:'dexos1',volume:'4.7',filter:'ACDelco',olm:'Подтверждён'},8500,'Автосервис'),make('2026-11-19',85760,'tires',{brand:'Continental',season:'Зима'},3400,'Шиномонтаж'),make('2026-10-22',84350,'brakes',{axle:'Передняя',side:'Обе',pads:'Комплект передних колодок',after:'Проверено на сервисе'},14600,'Автосервис'),make('2026-10-14',83910,'refuel',{octane:'АИ-95 · RON',volume:'46'},3128,'АЗС')];
-s.plans=[{id:id(),title:planTitle({op:'suspension'}),op:'suspension',date:'',km:90000,done:false}];return s}
+// All sample data belongs to this document only. This adapter never reads a real session.
+function createDemoGarage(){
+ const journals=new Map(),reads=new Map(),cars=[]
+ const base=new Date()
+ function date(offset){
+  return iso(new Date(base.getFullYear(),base.getMonth(),base.getDate()+offset,12))
+ }
+ function vehicle(modelId,paint,values,start,end){
+  const m=catalog[modelId],slot='car-'+id(),j=empty(modelId)
+  cars.push({slot,modelId,finish:[paint,4],title:m.make+' '+m.model})
+  Object.assign(j.vehicle,{year:m.year,trim:m.trim,transmission:m.transmission,engineType:'Бензиновый',
+   engineVolume:parseFloat(m.engine),engineCode:m.engine.split(' · ')[1],bodyType:'Седан',
+   insuranceStart:date(start),insuranceEnd:date(end),...values})
+  j.rev=1
+  journals.set(slot,j)
+  const ops=modelId===CTS?ctsOperations:adOperations
+  function record(offset,km,cost,place,title,memo,...work){
+   const jobs=work.map(([op,description])=>({op,system:ops[op].system||null,version:1,values:{},description,photos:[]}))
+   const e={id:id(),date:date(offset),km,cost,place,title,memo,jobs}
+   j.events.push(e)
+   return e
+  }
+  function plan(op,title,offset,km,description,result){
+   j.plans.push({id:id(),op,title,date:offset==null?'':date(offset),km,description,done:!!result,...(result?{eventId:result.id}:{})})
+  }
+  return {record,plan}
+ }
+ const c=vehicle(CTS,originalIndex(CTS),{label:'На каждый день',plate:'А 001 АА',km:86420,trim:'Luxury',bodyCode:'A1LL',power:276,vin:'DEM00000000000001'},-359,5)
+ const oil=c.record(-2,86420,8500,'Автосервис «Север»','Замена масла двигателя','Заказ-наряд № 1842. Остаток масла в багажнике.',
+  ['oil','Заменили масло и масляный фильтр. Залили 4,7 л SAE 5W-30. Сбросили индикатор ресурса масла.'])
+ const receipt=demoReceipt(oil.date)
+ if(receipt)oil.jobs[0].photos.push(receipt)
+ c.record(-6,86270,3660,'АЗС на набережной','Заправка АИ-95','Полный бак перед поездкой.',['refuel','Заправил 48 литров. За прошлый бак проехал 525 км.'])
+ c.record(-13,85980,12400,'Мастерская «Вираж»','Подвеска и сход-развал','После ремонта стук на неровностях пропал.',
+  ['suspension','Заменили обе передние стойки стабилизатора.'],['align','Проверили углы установки колёс и отрегулировали схождение.'])
+ c.record(-22,85540,null,'Гараж','Проверка перед поездкой','',['note','Проверил давление в шинах и уровень жидкостей. Пополнил запас омывателя.'])
+ c.record(-41,84950,4800,'Шинный центр','Смена шин и балансировка','Второй комплект оставил на хранение.',
+  ['tires','Поставили сезонный комплект шин.'],['balance','Отбалансировали четыре колеса.'])
+ c.record(-69,83180,2450,'Гараж','Замена фильтров','Купил заранее, установил сам.',
+  ['intake','Поставил новый воздушный фильтр двигателя.'],['cabin','Заменил угольный фильтр салона.'])
+ c.record(-92,82130,0,'Тула','Поездка выходного дня','Маршрут туда и обратно — 420 км.',['trip','Москва — Тула — Москва. В дороге без замечаний.'])
+ c.record(-161,79350,16900,'Сервис «Старт»','Замена аккумулятора','Гарантия 24 месяца.',['batt','Установили новый аккумулятор. Проверили зарядку от генератора.'])
+ c.record(-359,71480,15400,'Онлайн','Оформление страховки','Срок действия указан в паспорте.',['document','Оформил полис на год. Электронная копия пришла на почту.'])
+ c.plan('document','Продлить страховку',2,null,'Сравнить предложения и обновить срок в паспорте.')
+ c.plan('light','Проверить левую фару',-3,null,'После мойки под стеклом появляется конденсат.')
+ c.plan('brakefluid','Заменить тормозную жидкость',null,86800,'Записаться в сервис рядом с домом.')
+ c.plan('brakes','Замена тормозных колодок',45,90000,'Проверить износ передних дисков и колодок.')
+ c.plan('oil','Замена масла двигателя',-2,86420,'Масло и фильтр куплены.',oil)
+ const h=vehicle(CL9,4,{label:'Для поездок',plate:'В 002 ВВ',km:184210,bodyCode:'CL9',power:200,vin:'CL9-DEMO002'},-42,322)
+ const service=h.record(-9,184000,18900,'Сервис «Мотор»','Плановое ТО','Следующий визит через 8 000 км.',
+  ['oil','Заменили масло и фильтр.'],['plugs','Установили комплект из четырёх свечей.'],['intake','Заменили воздушный фильтр.'])
+ h.record(-25,183410,3100,'Автоэлектрик','Диагностика освещения','',['light','Заменили лампу ближнего света и отрегулировали фары.'])
+ h.record(-54,181820,6900,'Сервис «Климат»','Обслуживание кондиционера','',['ac','Очистили испаритель и проверили герметичность системы.'])
+ h.record(-118,178200,22500,'Сервис «Мотор»','Обслуживание коробки передач','',['atf','Частично заменили жидкость в АКПП.'])
+ h.plan('coolant','Замена охлаждающей жидкости',null,184000,'Проверить состояние патрубков.')
+ h.plan('align','Проверить сход-развал',0,null,'Визит в мастерскую в 16:30.')
+ h.plan('oil','Следующее ТО',null,192000,'Взять с собой фильтр.')
+ h.plan('oil','Плановое обслуживание',-9,184000,'',service)
+ const n=vehicle(AD,originalIndex(AD),{label:'Рабочий универсал',plate:'Е 003 ЕЕ',km:232580,bodyType:'Универсал',bodyCode:'VFY11',power:100,vin:'VFY11-DEMO003'},-377,-12)
+ n.record(-30,232580,7400,'Шиномонтаж','Ремонт колеса','',['tires','Устранили прокол и заменили вентиль.'],['balance','Проверили балансировку.'])
+ n.record(-73,230610,9800,'Мастерская','Замена передних колодок','',['brakes','Заменили комплект колодок, очистили направляющие.'])
+ const user={id:id(),email:'alex@example.invalid',rev:0,fleet:cars}
+ return (action,data)=>{
+  if(action==='me')return {user:structuredClone(user),ready:true}
+  if(action==='load')return structuredClone(journals.get(data.slot))
+  if(action==='reminders'){
+   const next={...reads.get(data.car),...data.marks}
+   reads.set(data.car,next)
+   return {...next}
+  }
+  if(action==='save'||action==='delete-car'){
+   if(data.rev!==user.rev)throw Error('Обновите страницу, чтобы заново открыть демо.')
+   if(action==='save'){
+    if(data.slot)journals.set(data.slot,structuredClone(data.journal))
+    user.fleet=structuredClone(data.fleet)
+   }else{
+    journals.delete(data.slot)
+    reads.delete(data.slot)
+    user.fleet=user.fleet.filter(c=>c.slot!==data.slot)
+   }
+   return {rev:++user.rev}
+  }
+  throw Error('Это действие недоступно в деморежиме.')
+ }
+}
+function demoReceipt(date){
+ const sheet=document.createElement('canvas')
+ sheet.width=920;sheet.height=620
+ const ctx=sheet.getContext('2d')
+ if(!ctx)return ''
+ ctx.fillStyle='#f4f6fa';ctx.fillRect(0,0,920,620)
+ function line(text,x,y,size,bold=false){
+  ctx.fillStyle='#182a38';ctx.font=(bold?'bold ':'')+size+'px sans-serif';ctx.fillText(text,x,y)
+ }
+ line('СЕВЕР   /   АВТОСЕРВИС',52,76,32,true)
+ line('ДЕМО',749,76,28,true)
+ line('Заказ-наряд № 1842',52,157,45,true)
+ line('Cadillac CTS    ·    86 420 км    ·    '+day(date),52,208,28)
+ ctx.fillStyle='#a9b9c4';ctx.fillRect(52,246,812,2);ctx.fillRect(52,469,812,2)
+ ;['Моторное масло 5W-30, 4,7 л','Масляный фильтр','Работа','Итого'].forEach((text,i)=>{
+  const y=[304,366,428,550][i]
+  line(text,52,y,32,i===3)
+  line(['5 800 ₽','1 200 ₽','1 500 ₽','8 500 ₽'][i],712,y,32,i===3)
+ })
+ return sheet.toDataURL('image/png')
+}
+
+function demoLink(){
+ return `<a class="open-demo" href="./?demo=1#home" aria-label="Открыть демо без регистрации"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.6Q5 2.9 6.55 3.8L16 9.25Q17.3 10 16 10.75L6.55 16.2Q5 17.1 5 15.4Z" fill="currentColor"/></svg>Открыть демо</a>`
+}
+function demoProfile(){
+ authDialog('Демопрофиль',`<div class="account-intro"><span>${profileIcon}</span><div><b>Алексей Миронов</b><small>Демонстрационный гараж</small></div></div>
+ <p>Переключайтесь между автомобилями, добавляйте записи и отмечайте работы выполненными.</p>
+ <p class="hint">Все изменения останутся в этой вкладке до перезагрузки. В новый профиль они не переносятся.</p>
+ <a class="btn" href="./#signup">Создать свой профиль</a>
+ <button type="button" class="secondary" id="demo-reset">Начать демо заново</button>
+ <a class="demo-exit" href="./">Выйти из демо</a>`)
+ $('#demo-reset').onclick=()=>{
+   if(confirm('Вернуть примеры и сбросить все изменения в демо?')){history.replaceState(null,'','#home');location.reload()}
+ }
+}
+function showDemoBar(){
+ const strip=document.createElement('div')
+ strip.className='demo-strip'
+ strip.innerHTML='<div><b>Деморежим</b><span>Изменения до перезагрузки</span><a href="./">Выйти из демо</a></div>'
+ document.querySelector('body>header').append(strip)
+}
+
+
 let mode='cloud',state,locked=false;
 // Account journals live on the server. Local and demo journals never use the account API.
 let account=null,profileOffline=false
 const apiOrigin="https://siikkhkzthfgvmvdxpzw.supabase.co"
-const networked=true
+const isDemo=new URLSearchParams(location.search).get('demo')==='1'
+const networked=!isDemo
+let demoRequest
 const sessionsBus=networked&&window.BroadcastChannel?new BroadcastChannel('apex-auth-v1'):null
 function reloadProfile(){
  document.body.inert=true
@@ -166,6 +293,7 @@ async function ensureSession(){
  })
 }
 async function rpc(path,data={}){
+ if(isDemo)return demoRequest(path,data)
  const remove=data.purpose==='remove'
  if(!remove&&path==='send'){
   await callApex('/auth/v1/otp',{email:data.email,create_user:true})
@@ -263,6 +391,7 @@ async function pending(el,fn){
  try{await fn()}catch(e){if(el.isConnected&&dlg.open)fail(e.message)}finally{clearTimeout(waiting);if(el.textContent==='Подключаемся к Apex…')el.textContent=oldLabel;el.disabled=false;el.removeAttribute('aria-busy')}
 }
 function garage(signup=false){
+ if(isDemo)return demoProfile()
  if(loading||saving)return
  if(!account){
    if(profileOffline){authDialog('Профиль','<p>Не удалось загрузить профиль. Сохранённые данные не изменены.</p><button id="reload-apex" class="secondary">Повторить</button>');$('#reload-apex').onclick=reloadProfile;return}
@@ -469,16 +598,7 @@ const seeds=new Map()
 function initialJournal(car){
  const key=storageKey(car)
  if(!seeds.has(key)){
-   const j=mode==='demo'&&['primary','second'].includes(car.slot)?demo():empty(car.modelId)
-   if(car.slot==='second'&&mode==='demo'){
-     j.vehicle.km=52840
-     j.vehicle.trim='Демонстрационный автомобиль № 2'
-     j.events=[
-       ['2026-12-12',52840,'refuel','Заправка АИ-95, 43 л',2650],
-       ['2026-11-15',51400,'tires','Установка зимних шин и балансировка',4100]
-     ].map(([date,km,op,description,cost])=>({id:id(),date,km,cost,place:'',title:'',memo:'',jobs:[{...freshJob(op),description}]}))
-     j.plans=['oil','brakes'].map((op,i)=>({id:id(),title:planTitle({op}),op,date:'',km:[55000,60000][i],done:false}))
-   }
+   const j=empty(car.modelId)
    seeds.set(key,j)
  }
  return seeds.get(key)
@@ -553,6 +673,18 @@ function legacyJournal(key){
 async function startApp(){
   document.body.inert=true;
   try{
+    if(isDemo){
+     mode='demo'
+     demoRequest=createDemoGarage()
+     account=(await rpc('me')).user
+     fleet=account.fleet
+     setModel(fleet[0])
+     garageStudio.activate()
+     state=await readCar(activeCar)
+     showDemoBar()
+     render()
+     return
+    }
     // Render the public cover immediately, even during an API cold start.
     const session=rpc('me')
     let returning=false
@@ -1427,7 +1559,8 @@ function welcome(){
    </div>
    <div class="tour-actions">
     <button class="btn" data-join id="tour-enter">Создать профиль</button>
-    <span>Понадобится только почта</span>
+    ${demoLink()}
+    <span>Для демо регистрация не нужна</span>
    </div>
   </section>
   <section class="story" aria-label="Как работает Apex">
@@ -1457,7 +1590,7 @@ function welcome(){
   <section class="tour-final">
    <h2>Начните со своего автомобиля</h2>
    <p>Создайте профиль, чтобы открывать свой гараж и записи с разных устройств.</p>
-   <button class="btn" data-join>Создать профиль</button>
+       <div class="tour-actions"><button class="btn" data-join>Создать профиль</button>${demoLink()}</div>
   </section>
  </div>`
  const viewer=window.ApexViewer,canvas=$('.tour-model canvas'),pose={angle:.86,tilt:1.375}
@@ -1496,7 +1629,7 @@ function render(){
  }
  route=Object.hasOwn(nav,location.hash.slice(1))?location.hash.slice(1):'home';
  updateNavigation(route)
- accountHeader();main.innerHTML=(locked?`<div class="note">${account?'Журнал недоступен. Обновите страницу.':'Сохранённые данные недоступны. Проверьте резервную копию.'}</div>`:'')+({home:overview,journal:journalPage,plan:planPage}[route])();if(route==='home')garageStudio.applyHome();animateRoute();reminders.refresh();document.title=nav[route]+' · Apex'}
+ accountHeader();main.innerHTML=(locked?`<div class="note">${account?'Журнал недоступен. Обновите страницу.':'Сохранённые данные недоступны. Проверьте резервную копию.'}</div>`:'')+({home:overview,journal:journalPage,plan:planPage}[route])();if(route==='home')garageStudio.applyHome();animateRoute();reminders.refresh();document.title=nav[route]+(isDemo?' · Демо':'')+' · Apex'}
 function menuConfig(id){
  if(id==='part-view')return {title:'Источник',search:'Найти источник',items:[['base','Из каталога'],['mine','Мои детали']]};
  if(id==='part-system'||id==='part-group')return {title:'Система автомобиля',search:'Найти систему',items:spec.systems.map(k=>[k,systems[k][0]])};
@@ -2942,7 +3075,7 @@ function details(e,readOnly=false){
 }
 function confirmRemove(which,ident){const isEvent=which==='events';openDialog(isEvent?'Удалить запись?':'Удалить план?',`<p>${isEvent?'Запись исчезнет из истории. Связанный план снова станет активным.':'План исчезнет из списка. Ранее сохранённые работы останутся в журнале.'}</p><div class="actions">${button('Отмена','cancel')}<button class="btn danger" id="yesremove">Удалить</button></div>`);$('#yesremove').onclick=()=>update(s=>{s[which]=s[which].filter(o=>o.id!==ident);if(isEvent)for(const p of s.plans)if(p.eventId===ident){p.done=false;delete p.eventId}},'Удалено')}
 function download(text,name){let url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
-function backup(){openDialog('Копия данных',`<p class="vehicle-context">${esc(identityOf())} · ${spec.make} ${spec.model}</p><p>Активный журнал — <b>${mode==='demo'?'демонстрационный':'личный'}</b>. Записи, планы, фотографии и ваши детали хранятся ${account?'в профиле Apex':'в этом браузере'} и входят в копию. Используйте JSON для переноса на другое устройство или восстановления.</p><div class="actions">${button('Скачать JSON','export','btn')}</div><div class="sectionline"><h3>Восстановление</h3></div><label class="field">Файл копии Apex<input id="import" type="file" accept=".json,application/json"></label><p class="hint">Перед заменой журнала вы увидите количество записей и планов в копии.</p><p class="err" role="alert"></p>`);$('#import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{const d=await importJournal(f);if(!e.target.isConnected||!dlg.open)return;openDialog('Восстановить журнал?',`<p>В копии ${d.events.length} записей и ${d.plans.length} планов. Данные автомобиля «${esc(identityOf())}» в составе ${mode==='demo'?'демонстрационного':'личного'} журнала будут заменены. Другие автомобили не изменятся. Сейчас в нём ${state.events.length} записей.</p><div class="actions">${button('Отмена','backup')}<button id="restore" class="btn">Восстановить</button></div>`);$('#restore').onclick=async()=>{if(await storeState(d)){dlg.close();render();toast('Журнал восстановлен')}}}catch{fail('Файл не распознан. Выберите JSON-копию Apex версии 1 для '+modelTitle(activeCar)+'.')}}}
+function backup(){openDialog('Копия данных',`<p class="vehicle-context">${esc(identityOf())} · ${spec.make} ${spec.model}</p><p>Активный журнал — <b>${mode==='demo'?'демонстрационный':'личный'}</b>. Записи, планы, фотографии и ваши детали хранятся ${isDemo?'до перезагрузки страницы':account?'в профиле Apex':'в этом браузере'} и входят в копию. Используйте JSON для переноса на другое устройство или восстановления.</p><div class="actions">${button('Скачать JSON','export','btn')}</div><div class="sectionline"><h3>Восстановление</h3></div><label class="field">Файл копии Apex<input id="import" type="file" accept=".json,application/json"></label><p class="hint">Перед заменой журнала вы увидите количество записей и планов в копии.</p><p class="err" role="alert"></p>`);$('#import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{const d=await importJournal(f);if(!e.target.isConnected||!dlg.open)return;openDialog('Восстановить журнал?',`<p>В копии ${d.events.length} записей и ${d.plans.length} планов. Данные автомобиля «${esc(identityOf())}» в составе ${mode==='demo'?'демонстрационного':'личного'} журнала будут заменены. Другие автомобили не изменятся. Сейчас в нём ${state.events.length} записей.</p><div class="actions">${button('Отмена','backup')}<button id="restore" class="btn">Восстановить</button></div>`);$('#restore').onclick=async()=>{if(await storeState(d)){dlg.close();render();toast('Журнал восстановлен')}}}catch{fail('Файл не распознан. Выберите JSON-копию Apex версии 1 для '+modelTitle(activeCar)+'.')}}}
 
 
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;refreshJournal()}if(e.target.id==='atlasquery'){atlasQuery=e.target.value;refreshParts()}});
@@ -2989,7 +3122,7 @@ function planStage(p,now=today(),mileage=kmNow()){
 const reminders=(()=>{
  let context,alerts=new Map(),clockDay=today(),dayTimer,frame
  const watched=new Map(),timers=new Map(),inView=new Set()
- const channel=window.BroadcastChannel?new BroadcastChannel('apex-reminders-v1'):null
+ const channel=networked&&window.BroadcastChannel?new BroadcastChannel('apex-reminders-v1'):null
  const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
    if(!watched.has(entry.target))continue
